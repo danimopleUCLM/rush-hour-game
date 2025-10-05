@@ -1,105 +1,170 @@
 #!/usr/bin/env python3
-import argparse
 import sys
-import re
+
+FILAS = 6
+COLUMNAS = 6
+TAM_TOTAL = FILAS * COLUMNAS
+
+def obtener_posiciones(cadena):
+
+    # QUE: Devuelve un diccionario con las posiciones (fila,columna) de cada vehículo.
+    # POR QUE: Facilita acceder a las coordenadas de cada vehículo para verificar el nivel y responder a preguntas del juego.
+
+    posiciones = {}
+    for i, c in enumerate(cadena):
+        if c != 'o':
+            fila, col = divmod(i, COLUMNAS)
+            posiciones.setdefault(c, []).append((fila, col))
+    return posiciones
 
 def verificar_nivel(cadena):
-    # 1. Verificar tamaño
-    if len(cadena) != 36:
+   
+    # QUE: Verifica que un nivel de Rush Hour es válido según las reglas del juego.
+    # POR QUE: Garantiza que la cadena del nivel cumple con las restricciones necesarias antes de intentar resolver o analizar el tablero.
+ 
+    # 1. Comprobar tamaño
+    if len(cadena) != TAM_TOTAL:
         return 1
 
-    # 2. Verificar caracteres válidos
-    if not re.fullmatch(r"[A-Zo]+", cadena):
+    # 2. Comprobar caracteres válidos
+    if any(not (c == 'o' or ('A' <= c <= 'Z')) for c in cadena):
         return 2
 
-    # 3. Verificar que esté el coche rojo 'A'
+    # 3. Comprobar si existe coche rojo 'A'
     if 'A' not in cadena:
         return 3
 
-    # Transformar cadena a tablero 6x6
-    tablero = [list(cadena[i*6:(i+1)*6]) for i in range(6)]
+    posiciones = obtener_posiciones(cadena)
+    posA = posiciones['A']
 
-    # 4. Verificar que el coche rojo esté en la fila de salida (fila 2, índice 2)
-    posiciones_A = [(f, c) for f in range(6) for c in range(6) if tablero[f][c] == 'A']
-    filas_A = {f for f, c in posiciones_A}
-    if 2 not in filas_A:
+    # 4. Comprobar que el coche rojo está en la fila de salida (fila 2 → índice 2)
+    if not all(f == 2 for f, _ in posA):
         return 4
 
-    # 5. Verificar que A esté en horizontal
-    # si todas sus casillas tienen la misma fila, está horizontal
-    if len(filas_A) != 1:
+    # 5. Comprobar que está en horizontal
+    if len(set(f for f, _ in posA)) > 1:
         return 5
 
-    # 6 y 7. Verificar vehículos
-    vistos = {}
-    for f in range(6):
-        for c in range(6):
-            letra = tablero[f][c]
-            if letra == 'o':
-                continue
-            if letra not in vistos:
-                vistos[letra] = []
-            vistos[letra].append((f, c))
+    # 6 y 7. Comprobar longitudes válidas y contigüidad
+    for vehiculo, coords in posiciones.items():
+        filas = set(f for f, _ in coords)
+        columnas = set(c for _, c in coords)
 
-    # comprobar cada vehículo
-    for vehiculo, posiciones in vistos.items():
-        posiciones.sort()
-        # calcular tamaño
-        tam = len(posiciones)
-        if tam < 2 or tam > 3:
+        # Determinar orientación
+        es_horizontal = len(filas) == 1
+        es_vertical = len(columnas) == 1
+
+        # 7. No horizontal ni vertical (Inclinado o disperso)
+        if not (es_horizontal or es_vertical):
+            return 7
+        
+        # Calcular la longitud (rango)
+        if es_horizontal:
+            longitud_rango = max(columnas) - min(columnas) + 1
+        else: # es_vertical
+            longitud_rango = max(filas) - min(filas) + 1
+
+        # 6. Comprobar longitud válida (2 o 3)
+        if longitud_rango < 2 or longitud_rango > 3:
             return 6
 
-        # comprobar contigüidad
-        filas = [f for f, c in posiciones]
-        cols = [c for f, c in posiciones]
-
-        if len(set(filas)) == 1:
-            # horizontal: columnas consecutivas
-            if sorted(cols) != list(range(min(cols), min(cols)+tam)):
-                return 7
-        elif len(set(cols)) == 1:
-            # vertical: filas consecutivas
-            if sorted(filas) != list(range(min(filas), min(filas)+tam)):
-                return 7
-        else:
-            # ni todas en la misma fila ni todas en la misma col
+        # 7. Comprobar Contigüidad (Si el rango total es igual al número de piezas)
+        # Esto detecta vehículos separados (Ej: B o B)
+        if longitud_rango != len(coords):
             return 7
 
-    # Si todo está bien
     return 0
 
-# Acciones para los subcomandos
-def accion_verify(args):
-    cadena = args.string
-    resultado = verificar_nivel(cadena)
-    print(resultado)
+# Funciones para 'question'
+def donde_esta(cadena, vehiculo):
+    
+    # QUE: Devuelve la lista de posiciones (fila,columna) de un vehículo.
+    # POR QUE: Permite conocer la ubicación exacta de cualquier vehículo en el tablero.
 
-def accion_question(args):
-    # Placeholder (se implementará en Commit 4)
-    print("question aún no implementado")
+    posiciones = obtener_posiciones(cadena)
+    if vehiculo not in posiciones:
+        return "Vehículo no encontrado"
+    # Mantener índices 0-based según los ejemplos de clase
+    return "".join(f"({f},{c})" for f, c in posiciones[vehiculo])
+ 
+def tamaño_vehiculo(cadena, vehiculo):
+    
+    #QUE: Devuelve la longitud de un vehículo (2 o 3).
+    #POR QUE: Permite saber el tamaño de un vehículo para validar movimientos y verificar el nivel.
+    
+    posiciones = obtener_posiciones(cadena)
+    if vehiculo not in posiciones:
+        return "Vehículo no encontrado"
+    coords = posiciones[vehiculo]
+    filas = set(f for f, _ in coords)
+    columnas = set(c for _, c in coords)
+    if len(filas) == 1:  # horizontal
+        return max(columnas) - min(columnas) + 1
+    else:  # vertical
+        return max(filas) - min(filas) + 1
+
+def que_hay(cadena, fila, columna):
+    
+    # QUE: Devuelve el contenido de la celda especificada (vehículo o 'o').
+    # POR QUE: Permite consultar qué hay en cualquier celda del tablero para análisis o visualización.
+    
+    if not (0 <= fila < FILAS and 0 <= columna < COLUMNAS):
+        return "Coordenadas fuera de rango"
+    return cadena[fila * COLUMNAS + columna]
+
+def cuantos_vehiculos(cadena):
+    
+    #QUE: Devuelve el número de vehículos distintos en el tablero.
+    #POR QUE: Permite conocer la cantidad de vehículos presentes en un nivel.
+    
+    posiciones = obtener_posiciones(cadena)
+    return len(posiciones)
+
+def accion_question(cadena, parametros):
+    
+    # QUE: Procesa la acción 'question' según los parámetros dados.
+    # POR QUE: Centraliza todas las preguntas posibles sobre el nivel para simplificar el main.
+
+    if "--whereis" in parametros:
+        idx = parametros.index("--whereis") + 1
+        vehiculo = parametros[idx]
+        print(donde_esta(cadena, vehiculo))
+    elif "--size" in parametros:
+        idx = parametros.index("--size") + 1
+        vehiculo = parametros[idx]
+        print(tamaño_vehiculo(cadena, vehiculo))
+    elif "--what" in parametros:
+        idx = parametros.index("--what") + 1
+        f, c = map(int, parametros[idx].split(","))
+        print(que_hay(cadena, f, c))
+    elif "--howmany" in parametros:
+        print(cuantos_vehiculos(cadena))
+    else:
+        print("Parámetros de question no válidos")
 
 def main():
-    parser = argparse.ArgumentParser(
-        description="Juego Rush Hour - Sistemas Inteligentes"
-    )
-    subparsers = parser.add_subparsers(dest="accion", required=True)
+    
+    # QUE: Función principal que procesa los argumentos de línea de comandos y ejecuta la acción solicitada (verify o question).
+    # POR QUE: Permite invocar el programa desde la terminal con la sintaxis esperada y manejar diferentes acciones de forma unificada.
+    
+    if len(sys.argv) < 4:
+        print("Uso: python3 rushhour.py <acción> -s <cadena> [opciones]")
+        sys.exit(1)
 
-    # Subparser para verify
-    parser_verify = subparsers.add_parser("verify", help="Verificar un nivel de Rush Hour")
-    parser_verify.add_argument("-s", "--string", required=True, help="Cadena del nivel")
-    parser_verify.set_defaults(func=accion_verify)
+    accion = sys.argv[1]
+    if "-s" not in sys.argv:
+        print("Falta el parámetro -s")
+        sys.exit(1)
 
-    # Subparser para question
-    parser_question = subparsers.add_parser("question", help="Preguntar información sobre un nivel")
-    parser_question.add_argument("-s", "--string", required=True, help="Cadena del nivel")
-    parser_question.add_argument("--whereis", metavar="VEHICULO", help="Lista de posiciones de un vehículo")
-    parser_question.add_argument("--what", metavar="FILA,COL", help="Qué hay en una celda")
-    parser_question.add_argument("--size", metavar="VEHICULO", help="Tamaño de un vehículo")
-    parser_question.add_argument("--howmany", action="store_true", help="Cantidad de vehículos")
-    parser_question.set_defaults(func=accion_question)
+    cadena = sys.argv[sys.argv.index("-s") + 1]
 
-    args = parser.parse_args()
-    args.func(args)
+    if accion == "verify":
+        print(verificar_nivel(cadena))
+    elif accion == "question":
+        parametros = sys.argv[sys.argv.index("-s") + 2:]
+        accion_question(cadena, parametros)
+    else:
+        print("Acción no reconocida")
 
 if __name__ == "__main__":
     main()

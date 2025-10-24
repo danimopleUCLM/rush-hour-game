@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 import sys
 from consultas import verificar_nivel, accion_question
-from succesors import es_objetivo  
+from succesors import es_objetivo, generar_sucesores, aplicar_movimientos
 
 def main():
-
-    # QUE: Función principal que procesa los argumentos de línea de comandos y ejecuta la acción solicitada (verify o question).
+    # QUE: Función principal que procesa los argumentos de línea de comandos y ejecuta la acción solicitada (verify, question o successors).
     # POR QUE: Permite invocar el programa desde la terminal con la sintaxis esperada y manejar diferentes acciones de forma unificada.
+
     if len(sys.argv) < 4:
         print("Uso: python3 rushhour.py <acción> -s <cadena> [opciones]")
         sys.exit(1)
@@ -18,14 +18,37 @@ def main():
 
     cadena = sys.argv[sys.argv.index("-s") + 1]
 
+    # verify 
     if accion == "verify":
         print(verificar_nivel(cadena))
+
+    # question 
     elif accion == "question":
         parametros = sys.argv[sys.argv.index("-s") + 2:]
-        if "--goal" in parametros:  
+
+        # Comprobar si se pide --goal
+        if "--goal" in parametros:
             print("TRUE" if es_objetivo(cadena) else "FALSE")
+
+        # Comprobar si se pide --move
+        elif "--move" in parametros:
+            try:
+                idx = parametros.index("--move")
+                lista_acciones = parametros[idx + 1].split(",")
+                resultado = aplicar_movimientos(cadena, lista_acciones)
+                print(resultado)
+            except Exception as e:
+                print(f"Error en movimientos: {e}")
+
         else:
             accion_question(cadena, parametros)
+
+    # successors 
+    elif accion == "successors":
+        sucesores = generar_sucesores(cadena)
+        for accion, nuevo_estado, costo in sucesores:
+            print(f"[{accion},{nuevo_estado},{costo}]")
+
     else:
         print("Acción no reconocida")
 

@@ -12,16 +12,14 @@ def es_objetivo(cadena):
     posiciones = obtener_posiciones(cadena)
     if 'A' not in posiciones:
         return False
-    return any(f == 2 and c == 5 for f, c in posiciones['A'])
+    return any(f == 2 and c == 5 for f, c in posiciones['A']) 
 
-# Implementa la función sucesores para el problema Rush Hour.
-# Representa el estado como una cadena de 36 caracteres (tablero 6x6).
 def generar_sucesores(cadena):
 
     # QUE: Genera todos los estados sucesores posibles desde el estado actual del tablero.
     # POR QUE: Es fundamental para explorar el espacio de estados en algoritmos de búsqueda para
 
-    tablero = [list(cadena[i*6:(i+1)*6]) for i in range(6)]
+    tablero = [list(cadena[i*6:(i+1)*6]) for i in range(6)] # Convertir cadena a matriz 6x6
     vehiculos = {}
 
     # 1 Identificar vehículos y sus posiciones
@@ -29,33 +27,33 @@ def generar_sucesores(cadena):
         for col in range(6):
             c = tablero[fila][col]
             if c != 'o':
-                vehiculos.setdefault(c, []).append((fila, col))
+                vehiculos.setdefault(c, []).append((fila, col)) 
 
     sucesores = []
 
     # 2 Para cada vehículo (en orden alfabético)
-    for v in sorted(vehiculos.keys()):
+    for v in sorted(vehiculos.keys()): 
         posiciones = sorted(vehiculos[v])
         inicio = posiciones[0]
         fin = posiciones[-1]
 
         # Detectar orientación
         if inicio[0] == fin[0]:
-            orientacion = 'H'  # horizontal
+            orientacion = 'H'  
         else:
-            orientacion = 'V'  # vertical
+            orientacion = 'V' 
 
-        # 3Calcular movimientos posibles
+        # 3 Calcular movimientos posibles
         if orientacion == 'H':
-            fila = inicio[0]
+            fila = inicio[0] #Almacena la fila fija
 
             # Mover hacia la derecha (+)
-            for paso in range(1, 6 - fin[1]):
+            for paso in range(1, 6 - fin[1]): 
                 if tablero[fila][fin[1] + paso] != 'o':
                     break
                 nuevo = mover(tablero, v, '+', paso)
                 if nuevo:
-                    costo = 6 - paso
+                    costo = 6 - paso 
                     sucesores.append([f"{v}+{paso}", nuevo, costo])
 
             # Mover hacia la izquierda (-)
@@ -64,11 +62,11 @@ def generar_sucesores(cadena):
                     break
                 nuevo = mover(tablero, v, '-', paso)
                 if nuevo:
-                    costo = 6 - paso
+                    costo = 6 - paso # Costo del movimiento
                     sucesores.append([f"{v}-{paso}", nuevo, costo])
 
         elif orientacion == 'V':
-            col = inicio[1]
+            col = inicio[1] # Almacena la columna fija
 
             # Mover hacia abajo (+)
             for paso in range(1, 6 - fin[0]):
@@ -90,17 +88,18 @@ def generar_sucesores(cadena):
 
     return sucesores
 
+# Mueve un vehículo en el tablero
 def mover(tablero, vehiculo, direccion, pasos):
     # QUE: Mueve un vehículo en el tablero en la dirección y pasos especificados.
     # POR QUE: Permite generar nuevos estados del tablero al aplicar movimientos válidos de los vehículos.
-    import copy
-    nuevo_tablero = copy.deepcopy(tablero)
 
+    import copy
+    nuevo_tablero = copy.deepcopy(tablero) 
     # Obtener coordenadas del vehículo
     posiciones = [(f, c)
                   for f in range(6)
                   for c in range(6)
-                  if tablero[f][c] == vehiculo]
+                  if tablero[f][c] == vehiculo] 
 
     inicio = min(posiciones)
     fin = max(posiciones)
@@ -111,7 +110,7 @@ def mover(tablero, vehiculo, direccion, pasos):
     else:
         orientacion = 'V'
 
-    # Borrar vehículo del tablero
+    # Borrar vehículo del tablero nuevo
     for (f, c) in posiciones:
         nuevo_tablero[f][c] = 'o'
 
@@ -145,12 +144,12 @@ def aplicar_movimientos(cadena, lista_acciones):
     # POR QUE: Permite simular una secuencia de movimientos para obtener el estado resultante.
     estado = cadena
     for accion in lista_acciones:
-        vehiculo = accion[0]
-        direccion = accion[1]
-        pasos = int(accion[2:])
-        tablero = [list(estado[i*6:(i+1)*6]) for i in range(6)]
+        vehiculo = accion[0] # El primer carácter es el vehículo
+        direccion = accion[1] # El segundo carácter es la dirección
+        pasos = int(accion[2:]) # El resto es el número de pasos
+        tablero = [list(estado[i*6:(i+1)*6]) for i in range(6)] # Convertir cadena a matriz 6x6
         nuevo = mover(tablero, vehiculo, direccion, pasos)
-        if nuevo is None:
+        if nuevo is None: 
             raise ValueError(f"Movimiento inválido: {accion}")
         estado = nuevo
     return estado

@@ -11,6 +11,7 @@ def main():
         print("Uso: python3 rushhour.py <acción> -s <cadena> [opciones]")
         sys.exit(1)
 
+    # Guarda el primer argumento 
     accion = sys.argv[1]
     if "-s" not in sys.argv:
         print("Falta el parámetro -s")
@@ -45,8 +46,11 @@ def main():
 
     # successors 
     elif accion == "successors":
+        # Llama a 'generar_sucesores' (de succesors.py) para obtener la lista de movimientos.
         sucesores = generar_sucesores(cadena)
+        # Recorre la lista de sucesores.
         for accion, nuevo_estado, costo in sucesores:
+            # Imprime cada uno con el formato [acción, estado, costo].
             print(f"[{accion},{nuevo_estado},{costo}]")
 
     else:

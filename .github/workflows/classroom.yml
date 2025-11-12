@@ -172,7 +172,7 @@ jobs:
           # Detectar el requirements.txt (raíz o dentro de $PATHTEST)
           PATHTEST=${{ steps.leer.outputs.pathtest }}
           if [ -f ${{steps.carpetas.outputs.exec}}/requirements.txt ]; then
-            echo "📦 Instalando dependencias desde requirements"
+            echo "📦 Instalando dependencias desde requirements.txt"
             python3 -m pip install -r ${{steps.carpetas.outputs.exec}}/requirements.txt
           fi
 

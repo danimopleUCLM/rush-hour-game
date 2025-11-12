@@ -10,7 +10,7 @@ permissions:
 jobs:
   run-autograding-tests:
     #env:
-    # TESTS_ACTIVOS: '["T1", "T2"]'  #  Configura aquí qué tests ejecutar
+    # TESTS_ACTIVOS: '["T1", "T2"]'  # Configura aquí qué tests ejecutar
 
     runs-on: ubuntu-latest
     if: github.actor != 'github-classroom[bot]'
@@ -19,10 +19,10 @@ jobs:
       - name: Checkout alumno
         uses: actions/checkout@v4
 
-      - name: Checkout tests (SI2024-ESI/test2025)
+      - name: Checkout tests (SI-25-Talavera/test2025)
         uses: actions/checkout@v4
         with:
-          repository: SI2024-ESI/test2025
+          repository: SI-25-Talavera/test2025
           ref: main
           path: test
           ssh-key: ${{ secrets.TOKEN_OK }}
@@ -54,11 +54,11 @@ jobs:
 
           # Validar lenguaje permitido
           case "$LENGUAJE" in
-            JAVA|PYTHON|GO)
+            JAVA|PYTHON|BIN)
               echo "✅ Lenguaje válido: $LENGUAJE"
               ;;
             *)
-              echo "❌ Error: Lenguaje '$LENGUAJE' no permitido. Debe ser JAVA, PYTHON o GO."
+              echo "❌ Error: Lenguaje '$LENGUAJE' no permitido. Debe ser JAVA, PYTHON o BIN."
               exit 1
               ;;
           esac
@@ -91,12 +91,12 @@ jobs:
               COMMAND="${PROGRAMA}.jar"
               ;;
 
-            GO)
+            BIN)
               COMMAND="${PROGRAMA}"
               ;;
 
             *)
-              echo "Lenguaje no soportado: $LENGUAJE (usa PYTHON|JAVA|GO)" >&2
+              echo "Lenguaje no soportado: $LENGUAJE (usa PYTHON|JAVA|BIN)" >&2
               exit 1
               ;;
           esac
@@ -172,7 +172,7 @@ jobs:
           # Detectar el requirements.txt (raíz o dentro de $PATHTEST)
           PATHTEST=${{ steps.leer.outputs.pathtest }}
           if [ -f ${{steps.carpetas.outputs.exec}}/requirements.txt ]; then
-            echo "📦 Instalando dependencias desde requirements.txt"
+            echo "📦 Instalando dependencias desde requirements"
             python3 -m pip install -r ${{steps.carpetas.outputs.exec}}/requirements.txt
           fi
 

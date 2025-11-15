@@ -1,14 +1,9 @@
 #!/usr/bin/env python3
-
-# Commit 1 - Estructuras base para el solver:
-#  - Nodo (id, padre, estado, accion, costo, profundidad, heuristica, valor)
-#  - Frontera (inserción ordenada por (valor, id))
-#  - Estadisticas
-#  - ID generator / helpers
-
-from bisect import bisect_left
+import sys
 import time
 from typing import Optional, List, Dict, Tuple
+from succesors import generar_sucesores, es_objetivo
+from bisect import bisect_left
 
 # ID generator (IDs crecientes empezando en 0)
 class IDGenerator:
@@ -64,7 +59,6 @@ class Nodo:
         return f"[{self.id},{padre_str},{self.accion},{self.estado},{self.costo},{self.profundidad},{self.heuristica},{self.valor}]"
 
 # Frontera: lista ordenada por (valor, id)
-# Inserción ordenada para evitar ordenar cada vez.
 class Frontera:
     def __init__(self):
         # lista de tuples ((valor, id), nodo)
@@ -74,11 +68,8 @@ class Frontera:
         return len(self._lista) == 0
 
     def insertar(self, nodo: Nodo) -> None:
-        
         # Inserta manteniendo orden ascendente por (valor, id).
-        # Usamos bisect_left sobre claves (valor,id).
         key = (nodo.valor, nodo.id)
-        # Construyo lista de claves para bisect (evitar construir cada vez: hacemos búsqueda manual)
         lo = 0
         hi = len(self._lista)
         while lo < hi:
@@ -90,7 +81,6 @@ class Frontera:
         self._lista.insert(lo, (key, nodo))
 
     def pop(self) -> Optional[Nodo]:
-        # Extrae y devuelve el primer nodo (menor (valor,id)).
         if not self._lista:
             return None
         return self._lista.pop(0)[1]
@@ -120,15 +110,121 @@ class Estadisticas:
     def tiempo_microsegundos(self) -> int:
         return int((self.t1 - self.t0) * 1_000_000)
 
-# Helpers: reiniciar ID global y crear nodo raíz
+# Helpers
 def reiniciar_ids(start: int = 0):
-    # Reinicia el generador de ids (usarlo al comenzar una búsqueda).
     global ID_GEN
     ID_GEN = IDGenerator(start)
 
 def crear_nodo_raiz(estado_inicial: str) -> Nodo:
-    # Crea el nodo raíz con la acción '___', costo 0, profundidad 0 y heurística 0.
-    # padre_id = None
     nodo = Nodo(padre_id=None, estado=estado_inicial, accion='___', costo=0, profundidad=0, heuristica=0)
-    # valor se seteará según la estrategia en el algoritmo
     return nodo
+
+# Helper para detectar ciclos en DFS (mira hacia atrás en los padres)
+def es_ciclo(estado_check: str, nodo_actual: Nodo, index_nodos: Dict[int, Nodo]) -> bool:
+    curr = nodo_actual
+    while curr is not None:
+        if curr.estado == estado_check:
+            return True
+        if curr.padre is None:
+            break
+        curr = index_nodos.get(curr.padre)
+    return False
+
+# Algoritmo de búsqueda general
+def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = None) -> Tuple[Optional[Nodo], Estadisticas, Dict[int, Nodo]]:
+
+    estrategia = estrategia.upper()
+    if estrategia not in ('BFS','DFS','UCS'):
+        raise ValueError("Estrategia desconocida. Use BFS, DFS o UCS.")
+
+    reiniciar_ids(0)
+    stats = Estadisticas()
+    stats.iniciar()
+
+    raiz = crear_nodo_raiz(estado_inicial)
+    
+    if estrategia == 'BFS':
+        raiz.valor = raiz.profundidad
+    elif estrategia == 'DFS':
+        raiz.valor = -raiz.profundidad
+    else:  # UCS
+        raiz.valor = raiz.costo
+
+    nodos_index: Dict[int, Nodo] = {raiz.id: raiz}
+    frontera = Frontera()
+    frontera.insertar(raiz)
+
+    if estrategia == 'UCS':
+        visited_cost: Dict[str,int] = {raiz.estado: raiz.costo}
+        visited_set = None
+    elif estrategia == 'BFS':
+        visited_set = set([raiz.estado])
+        visited_cost = None
+    else:
+        visited_set = None
+        visited_cost = None
+
+    stats.TN = 1 
+    solucion = None
+
+    while not frontera.vacia():
+        nodo = frontera.pop()
+        stats.EN += 1
+
+        if es_objetivo(nodo.estado):
+            solucion = nodo
+            break
+
+        sucesores = generar_sucesores(nodo.estado)
+        for accion, nuevo_estado, costo_accion in sucesores:
+            nuevo_coste = nodo.costo + costo_accion
+            nueva_prof = nodo.profundidad + 1
+
+            # poda por profundidad en DFS con límite
+            if estrategia == 'DFS' and depth_limit is not None and nueva_prof > depth_limit:
+                stats.CN += 1
+                continue
+
+            # Lógica de Poda
+            podar = False
+            if estrategia == 'UCS':
+                prev_cost = visited_cost.get(nuevo_estado)
+                if prev_cost is not None and nuevo_coste >= prev_cost:
+                    stats.CN += 1
+                    podar = True
+            elif estrategia == 'BFS':  
+                if nuevo_estado in visited_set:
+                    stats.CN += 1
+                    podar = True
+            elif estrategia == 'DFS':
+                # Poda de ciclos: comprueba si el estado ya está en el camino actual
+                if es_ciclo(nuevo_estado, nodo, nodos_index):
+                    stats.CN += 1
+                    podar = True
+
+            if podar:
+                continue
+
+            hijo = Nodo(padre_id=nodo.id, estado=nuevo_estado, accion=accion, costo=nuevo_coste, profundidad=nueva_prof, heuristica=0)
+
+            if estrategia == 'BFS':
+                hijo.valor = hijo.profundidad
+            elif estrategia == 'DFS':
+                hijo.valor = -hijo.profundidad
+            else:  # UCS
+                hijo.valor = hijo.costo
+
+            nodos_index[hijo.id] = hijo
+            stats.TN += 1
+            stats.DF = max(stats.DF, hijo.profundidad)
+
+            frontera.insertar(hijo)
+
+            if estrategia == 'UCS':
+                visited_cost[nuevo_estado] = nuevo_coste
+            elif estrategia == 'BFS': 
+                visited_set.add(nuevo_estado)
+            # En DFS no usamos set global
+
+    stats.detener()
+    return solucion, stats, nodos_index

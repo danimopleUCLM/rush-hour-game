@@ -75,7 +75,7 @@ def generar_sucesores(cadena):
                 nuevo = mover(tablero, v, '+', paso)
                 if nuevo:
                     costo = 6 - paso
-                    sucesores.append([f"{v}+{paso}", nuevo, costo])
+                    sucesores.append([f"{v}-{paso}", nuevo, costo])
 
             # Mover hacia arriba (-)
             for paso in range(1, inicio[0] + 1):
@@ -84,7 +84,7 @@ def generar_sucesores(cadena):
                 nuevo = mover(tablero, v, '-', paso)
                 if nuevo:
                     costo = 6 - paso
-                    sucesores.append([f"{v}-{paso}", nuevo, costo])
+                    sucesores.append([f"{v}+{paso}", nuevo, costo])
 
     return sucesores
 
@@ -93,8 +93,7 @@ def mover(tablero, vehiculo, direccion, pasos):
     # QUE: Mueve un vehículo en el tablero en la dirección y pasos especificados.
     # POR QUE: Permite generar nuevos estados del tablero al aplicar movimientos válidos de los vehículos.
 
-    import copy
-    nuevo_tablero = copy.deepcopy(tablero) 
+    nuevo_tablero = [fila.copy() for fila in tablero]
     # Obtener coordenadas del vehículo
     posiciones = [(f, c)
                   for f in range(6)

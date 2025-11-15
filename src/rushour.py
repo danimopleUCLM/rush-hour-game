@@ -56,7 +56,7 @@ def main():
     elif accion == "solver":
         # Verificamos los parámetros obligatorios y opcionales
         if "--strategy" not in sys.argv:
-            print("Falta el parámetro --strategy (BFS, DFS o UCS)")
+            print("Falta el parámetro --strategy (BFS, DFS o UC)")
             sys.exit(1)
 
         algoritmo = sys.argv[sys.argv.index("--strategy") + 1].upper()

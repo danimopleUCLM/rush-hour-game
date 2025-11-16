@@ -68,7 +68,7 @@ def generar_sucesores(cadena):
         elif orientacion == 'V':
             col = inicio[1] # Almacena la columna fija
 
-            # Mover hacia abajo (+)
+            # Mover hacia abajo (-)
             for paso in range(1, 6 - fin[0]):
                 if tablero[fin[0] + paso][col] != 'o':
                     break
@@ -77,7 +77,7 @@ def generar_sucesores(cadena):
                     costo = 6 - paso
                     sucesores.append([f"{v}-{paso}", nuevo, costo])
 
-            # Mover hacia arriba (-)
+            # Mover hacia arriba (+)
             for paso in range(1, inicio[0] + 1):
                 if tablero[inicio[0] - paso][col] != 'o':
                     break

@@ -10,10 +10,10 @@ def obtener_posiciones(cadena):
     # QUE: Devuelve un diccionario con las posiciones (fila,columna) de cada vehículo.
     # POR QUE: Facilita acceder a las coordenadas de cada vehículo para verificar el nivel y responder a preguntas del juego.
     posiciones = {}
-    for i, c in enumerate(cadena):
+    for i, c in enumerate(cadena): #recorre cada caracter y su índice gracias a enumerate
         if c != 'o':
-            fila, col = divmod(i, COLUMNAS)
-            posiciones.setdefault(c, []).append((fila, col))
+            fila, col = divmod(i, COLUMNAS) #i/COLUMNAS->fila, i%COLUMNAS->columna
+            posiciones.setdefault(c, []).append((fila, col)) #añadir coordenadas 
     return posiciones
 
 def verificar_nivel(cadena):
@@ -34,11 +34,11 @@ def verificar_nivel(cadena):
     posiciones = obtener_posiciones(cadena)
     posA = posiciones['A']
 
-    # 4. Comprobar que el coche rojo está en la fila de salida (fila 2 → índice 2)
-    if not all(f == 2 for f, _ in posA):
+    # 4. Comprobar que el coche rojo está en la fila de salida (fila 2 ->índice 2)
+    if not all(f == 2 for f, _ in posA): #Recorre la tupla, pero solo usa la fila
         return 4
     # 5. Comprobar que está en horizontal
-    if len(set(f for f, _ in posA)) > 1:
+    if len(set(f for f, _ in posA)) > 1: 
         return 5
 
     # 6 y 7. Comprobar longitudes válidas y contigüidad
@@ -50,7 +50,7 @@ def verificar_nivel(cadena):
         es_horizontal = len(filas) == 1
         es_vertical = len(columnas) == 1
 
-        # 7. No horizontal ni vertical (Inclinado o disperso)
+        # 7. No horizontal ni vertical 
         if not (es_horizontal or es_vertical):
             return 7
         # Calcular la longitud (rango)
@@ -99,10 +99,10 @@ def tamaño_vehiculo(cadena, vehiculo):
 def que_hay(cadena, fila, columna):
     # QUE: Devuelve el contenido de la celda especificada (vehículo o 'o').
     # POR QUE: Permite consultar qué hay en cualquier celda del tablero para análisis o visualización.
+    # Compruebo que la coordenada esté dentro del tablero 6x6.
     if not (0 <= fila < FILAS and 0 <= columna < COLUMNAS):
         return "Coordenadas fuera de rango"
-    return cadena[fila * COLUMNAS + columna]
-
+    return cadena[fila * COLUMNAS + columna] # Convierte (fila, col) en un índice 1D y devuelve el carácter.
 def cuantos_vehiculos(cadena):
     # QUE: Devuelve el número de vehículos distintos en el tablero.
     # POR QUE: Permite conocer la cantidad de vehículos presentes en un nivel.

@@ -30,7 +30,6 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Checkout tests (SI-25-Talavera/test2025)
-
         uses: actions/checkout@v4
         with:
           repository: SI-25-Talavera/test2025

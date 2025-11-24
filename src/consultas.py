@@ -34,12 +34,13 @@ def verificar_nivel(cadena):
     posiciones = obtener_posiciones(cadena)
     posA = posiciones['A']
 
-    # 4. Comprobar que el coche rojo está en la fila de salida (fila 2 ->índice 2)
-    if not all(f == 2 for f, _ in posA): #Recorre la tupla, pero solo usa la fila
-        return 4
     # 5. Comprobar que está en horizontal
     if len(set(f for f, _ in posA)) > 1: 
         return 5
+    
+    # 4. Comprobar que el coche rojo está en la fila de salida (fila 2 ->índice 2)
+    if not all(f == 2 for f, _ in posA): #Recorre la tupla, pero solo usa la fila
+        return 4
 
     # 6 y 7. Comprobar longitudes válidas y contigüidad
     for vehiculo, coords in posiciones.items():

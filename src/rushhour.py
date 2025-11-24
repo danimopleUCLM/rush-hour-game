@@ -56,11 +56,12 @@ def main():
     elif accion == "solver":
         # Verificamos los parámetros obligatorios y opcionales
         if "--strategy" not in sys.argv:
-            print("Falta el parámetro --strategy (BFS, DFS o UC)")
+            print("Falta el parámetro --strategy (BFS, DFS, UC, GBF o ASTAR)")
             sys.exit(1)
 
         algoritmo = sys.argv[sys.argv.index("--strategy") + 1].upper()
         limite = None
+        heuristica = 0
         
         # Comprobamos si el flag --stats está presente
         mostrar_stats = "--stats" in sys.argv
@@ -72,9 +73,18 @@ def main():
             except:
                 print("Error: el parámetro --depth debe ser un número entero")
                 sys.exit(1)
+        
+        # Nuevo parámetro --heuristic para estrategias informadas
+        if "--heuristic" in sys.argv:
+            try:
+                heuristica = int(sys.argv[sys.argv.index("--heuristic") + 1])
+            except:
+                print("Error: el parámetro --heuristic debe ser un número entero")
+                sys.exit(1)
 
         # Ejecuto la búsqueda con el solver externo
-        solucion, stats, nodos = buscar(cadena, algoritmo, limite)
+        # Pasamos la heurística como nuevo argumento
+        solucion, stats, nodos = buscar(cadena, algoritmo, limite, heuristica)
 
         if solucion:
             # Imprimo la secuencia de nodos del camino solución 

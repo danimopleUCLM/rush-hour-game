@@ -105,9 +105,55 @@ def reiniciar_ids(start: int = 0):
     global ID_GEN
     ID_GEN = IDGenerator(start)
 
-def crear_nodo_raiz(estado_inicial: str) -> Nodo:
-    nodo = Nodo(padre_id=None, estado=estado_inicial, accion='___', costo=0, profundidad=0, heuristica=0)
+def crear_nodo_raiz(estado_inicial: str, estrategia: str, heuristica_tipo: int) -> Nodo:
+    # Calculamos heurística inicial si la estrategia lo requiere
+    h = 0
+    if estrategia in ('GBF', 'ASTAR'):
+        h = calcular_heuristica(estado_inicial, heuristica_tipo)
+
+    nodo = Nodo(padre_id=None, estado=estado_inicial, accion='___', costo=0, profundidad=0, heuristica=h)
     return nodo
+
+def calcular_heuristica(estado: str, tipo: int) -> int:
+    # Obtenemos la fila de salida (fila 2, índices 12 a 17)
+    fila_salida = estado[12:18]
+    
+    # Buscamos dónde está el frente del coche A.
+    # 'A' ocupa 2 posiciones. rfind busca la última ocurrencia, que corresponde a la parte derecha (frente) del coche.
+    try:
+        pos_frente_A = fila_salida.rfind('A') 
+    except ValueError:
+        return 0 
+
+    # Heurística 0: Número de casillas a la derecha del coche rojo A.
+    # La meta está en el índice 5.
+    h0 = 5 - pos_frente_A
+    
+    if tipo == 0:
+        return h0
+
+    # Heurística 1: Número de coches que hay que mover (bloqueos).
+    # Contamos vehículos únicos (distintos de 'o' y 'A') a la derecha de A.
+    bloqueos = 0
+    coches_vistos = set()
+    
+    for i in range(pos_frente_A + 1, 6):
+        char = fila_salida[i]
+        if char != 'o' and char != 'A':
+            if char not in coches_vistos:
+                coches_vistos.add(char)
+                bloqueos += 1
+    
+    h1 = bloqueos 
+    
+    if tipo == 1:
+        return h1
+        
+    # Heurística 2: Suma de las dos anteriores.
+    if tipo == 2:
+        return h0 + h1
+        
+    return 0
 
 def construir_ancestros(nodo_actual: Nodo, index_nodos: Dict[int, Nodo]) -> Set[str]:
     # Construye el conjunto de estados ancestros desde la raíz hasta nodo_actual (incluido)
@@ -121,11 +167,11 @@ def construir_ancestros(nodo_actual: Nodo, index_nodos: Dict[int, Nodo]) -> Set[
     return ancestros
 
 # Algoritmo de búsqueda general
-def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = None) -> Tuple[Optional[Nodo], Estadisticas, Dict[int, Nodo]]:
+def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = None, heuristica_tipo: int = 0) -> Tuple[Optional[Nodo], Estadisticas, Dict[int, Nodo]]:
 
     estrategia = estrategia.upper()
-    if estrategia not in ('BFS','DFS','UC','UCS'):
-        raise ValueError("Estrategia desconocida. Use BFS, DFS o UC.")
+    if estrategia not in ('BFS','DFS','UC','UCS', 'GBF', 'ASTAR'):
+        raise ValueError("Estrategia desconocida. Use BFS, DFS, UC, GBF o ASTAR.")
 
     # Normalizar UC y UCS
     if estrategia == 'UCS':
@@ -135,22 +181,29 @@ def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = No
     stats = Estadisticas()
     stats.iniciar()
 
-    raiz = crear_nodo_raiz(estado_inicial)
+    # Pasamos estrategia y tipo de heurística para calcular la H inicial correctamente
+    raiz = crear_nodo_raiz(estado_inicial, estrategia, heuristica_tipo)
     
+    # Asignación de valor inicial según estrategia
     if estrategia == 'BFS':
         raiz.valor = raiz.profundidad  # BFS ordena por profundidad
     elif estrategia == 'DFS':
         raiz.valor = -raiz.profundidad
-    else:  # UC
+    elif estrategia == 'UC':
         raiz.valor = raiz.costo
+    elif estrategia == 'GBF':
+        raiz.valor = raiz.heuristica   # Voraz usa solo la heurística
+    elif estrategia == 'ASTAR':
+        raiz.valor = raiz.costo + raiz.heuristica # A* usa costo + heurística
 
     nodos_index: Dict[int, Nodo] = {raiz.id: raiz}
     frontera = Frontera()
     frontera.insertar(raiz)
 
     # closed: almacena el mejor valor visto para cada estado
-    # Para UC: almacena el costo
+    # Para UC y A*: almacena el costo (g) para permitir re-expansión si se encuentra camino más corto
     # Para BFS/DFS: almacena abs(valor) = profundidad
+    # Para GBF: almacena 0 (solo importa si ha sido visitado)
     closed: Dict[str, int] = {}
 
     stats.TN = 1 
@@ -170,8 +223,8 @@ def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = No
                 continue
 
         # Poda usando closed según estrategia
-        if estrategia == 'UC':
-            # UCS compara por costo
+        if estrategia in ('UC', 'ASTAR'):
+            # UC y A* comparan por costo (g)
             if nodo.estado in closed:
                 if nodo.costo >= closed[nodo.estado]:
                     stats.CN += 1
@@ -182,15 +235,26 @@ def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = No
                 closed[nodo.estado] = nodo.costo
         else:
             # BFS y DFS comparan por abs(valor) = profundidad
+            # GBF simplemente chequea visita
             abs_value = abs(nodo.valor)
+            
             if nodo.estado in closed:
+                # Si es GBF y ya está cerrado, podar.
+                if estrategia == 'GBF':
+                     stats.CN += 1
+                     continue
+                     
+                # Para BFS/DFS, chequeo estándar de profundidad
                 if abs_value >= closed[nodo.estado]:
                     stats.CN += 1
                     continue
                 else:
                     closed[nodo.estado] = abs_value
             else:
-                closed[nodo.estado] = abs_value
+                if estrategia == 'GBF':
+                     closed[nodo.estado] = 0
+                else:
+                     closed[nodo.estado] = abs_value
 
         stats.EN += 1
         if nodo.profundidad > stats.DF:
@@ -203,18 +267,27 @@ def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = No
         for accion, nuevo_estado, costo_accion in sucesores:
             nuevo_coste = nodo.costo + costo_accion
             nueva_prof = nodo.profundidad + 1
+            
+            # Calcular heurística solo si la estrategia lo requiere
+            h = 0
+            if estrategia in ('GBF', 'ASTAR'):
+                h = calcular_heuristica(nuevo_estado, heuristica_tipo)
            
             # creo el nodo
             hijo = Nodo(padre_id=nodo.id, estado=nuevo_estado, accion=accion, 
-                        costo=nuevo_coste, profundidad=nueva_prof, heuristica=0)
+                        costo=nuevo_coste, profundidad=nueva_prof, heuristica=h)
             
             # Asignar valor según estrategia
             if estrategia == 'BFS':
                 hijo.valor = hijo.profundidad  # BFS ordena por profundidad
             elif estrategia == 'DFS':
                 hijo.valor = -hijo.profundidad
-            else:  # UC
+            elif estrategia == 'UC':
                 hijo.valor = hijo.costo
+            elif estrategia == 'GBF':
+                hijo.valor = hijo.heuristica
+            elif estrategia == 'ASTAR':
+                hijo.valor = hijo.costo + hijo.heuristica
 
             # Registrar el nodo Y incrementar TN
             nodos_index[hijo.id] = hijo

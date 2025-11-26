@@ -16,6 +16,16 @@ jobs:
     if: github.actor != 'github-classroom[bot]'
     steps:
 
+    # 🚫 NUEVO PASO AÑADIDO PARA BLOQUEAR REEJECUCIONES
+      - name: 🚫 Bloquear Reejecución
+        run: |
+          echo "Intento de Ejecución: $GITHUB_RUN_ATTEMPT"
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ]; then
+            echo "🚨 ¡ERROR! Esta es una reejecución ('Rerun'). Se anula la ejecución de este job."
+            exit 1  # Provoca que el job falle inmediatamente
+          fi
+          echo "✅ Primera ejecución. Continuamos."
+
       - name: Checkout alumno
         uses: actions/checkout@v4
 

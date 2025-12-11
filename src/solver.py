@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import sys
 import time
+import heapq # OPTIMIZACIÓN: Necesario para la Frontera más rápida
 from typing import Optional, List, Dict, Tuple, Set
 from succesors import generar_sucesores, es_objetivo
 
@@ -10,6 +11,8 @@ class IDGenerator:
         self.next_id = start
 
     def new(self) -> int:
+        # QUE: Genera un nuevo identificador único secuencial.
+        # POR QUE: Necesario para diferenciar nodos y asegurar orden estable en la frontera.
         nid = self.next_id
         self.next_id += 1
         return nid
@@ -36,6 +39,8 @@ class Nodo:
         self.valor: int = 0
 
     def camino(self, nodos_index: Dict[int, "Nodo"]) -> List["Nodo"]:
+        # QUE: Reconstruye la ruta desde el nodo raíz hasta este nodo.
+        # POR QUE: Permite recuperar la secuencia de pasos de la solución una vez encontrada.
         camino: List[Nodo] = []
         actual: Optional[Nodo] = self
         while actual is not None:
@@ -53,27 +58,31 @@ class Nodo:
 # Frontera: lista ordenada por (valor, id)
 class Frontera:
     def __init__(self):
-        self._lista: List[Tuple[Tuple[int,int], Nodo]] = []
+        # OPTIMIZACIÓN: Uso una lista normal pero la gestionaré con heapq
+        self._lista = []
 
     def vacia(self) -> bool:
+        # QUE: Verifica si la frontera no tiene nodos pendientes.
+        # POR QUE: Condición de parada si no se encuentra solución.
         return len(self._lista) == 0
 
     def insertar(self, nodo: Nodo) -> None:
-        key = (nodo.valor, nodo.id)
-        lo = 0
-        hi = len(self._lista)
-        while lo < hi:
-            mid = (lo + hi) // 2
-            if self._lista[mid][0] < key:
-                lo = mid + 1
-            else:
-                hi = mid
-        self._lista.insert(lo, (key, nodo))
+        # QUE: Añade un nodo a la frontera manteniendo la propiedad de heap.
+        # POR QUE: Permite mantener los nodos ordenados por prioridad de forma eficiente (O(log N)).
+        
+        # OPTIMIZACIÓN: Frontera más rápida usando heap.
+        # Insertar es O(log N) en lugar de O(N).
+        # Guardo la tupla (valor, id, nodo) para asegurar orden estable y evitar comparar Nodos.
+        heapq.heappush(self._lista, (nodo.valor, nodo.id, nodo))
 
     def pop(self) -> Optional[Nodo]:
+        # QUE: Extrae y devuelve el nodo con mayor prioridad (menor valor) de la frontera.
+        # POR QUE: Selecciona el siguiente mejor candidato para expandir según la estrategia.
         if not self._lista:
             return None
-        return self._lista.pop(0)[1]
+        # OPTIMIZACIÓN: Sacar el elemento de menor valor es O(log N).
+        # heappop devuelve (valor, id, nodo), retornamos solo el nodo (índice 2).
+        return heapq.heappop(self._lista)[2]
 
     def __len__(self) -> int:
         return len(self._lista)
@@ -106,7 +115,10 @@ def reiniciar_ids(start: int = 0):
     ID_GEN = IDGenerator(start)
 
 def crear_nodo_raiz(estado_inicial: str, estrategia: str, heuristica_tipo: int) -> Nodo:
-    # Calculamos heurística inicial si la estrategia lo requiere
+    # QUE: Inicializa el primer nodo del árbol de búsqueda con el estado inicial.
+    # POR QUE: Establece el punto de partida y calcula su heurística inicial si es necesaria.
+    
+    # Calculo heurística inicial si la estrategia lo requiere
     h = 0
     if estrategia in ('GBF', 'ASTAR'):
         h = calcular_heuristica(estado_inicial, heuristica_tipo)
@@ -115,10 +127,13 @@ def crear_nodo_raiz(estado_inicial: str, estrategia: str, heuristica_tipo: int) 
     return nodo
 
 def calcular_heuristica(estado: str, tipo: int) -> int:
-    # Obtenemos la fila de salida (fila 2, índices 12 a 17)
+    # QUE: Calcula una estimación del costo restante para llegar a la solución.
+    # POR QUE: Proporciona información a los algoritmos informados para guiar la búsqueda hacia la meta.
+    
+    # Obtengo la fila de salida (fila 2, índices 12 a 17)
     fila_salida = estado[12:18]
     
-    # Buscamos dónde está el frente del coche A.
+    # Busco dónde está el frente del coche A.
     # 'A' ocupa 2 posiciones. rfind busca la última ocurrencia, que corresponde a la parte derecha (frente) del coche.
     try:
         pos_frente_A = fila_salida.rfind('A') 
@@ -156,7 +171,8 @@ def calcular_heuristica(estado: str, tipo: int) -> int:
     return 0
 
 def construir_ancestros(nodo_actual: Nodo, index_nodos: Dict[int, Nodo]) -> Set[str]:
-    # Construye el conjunto de estados ancestros desde la raíz hasta nodo_actual (incluido)
+    # QUE: Construye el conjunto de estados ancestros desde la raíz hasta el nodo actual.
+    # POR QUE: Útil para verificar ciclos en la rama actual (si se requiriera).
     ancestros = set()
     curr = nodo_actual
     while curr is not None:
@@ -168,6 +184,8 @@ def construir_ancestros(nodo_actual: Nodo, index_nodos: Dict[int, Nodo]) -> Set[
 
 # Algoritmo de búsqueda general
 def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = None, heuristica_tipo: int = 0) -> Tuple[Optional[Nodo], Estadisticas, Dict[int, Nodo]]:
+    # QUE: Ejecuta el ciclo principal de búsqueda para encontrar la solución según la estrategia dada.
+    # POR QUE: Coordina la inicialización, el bucle de frontera y la expansión de nodos hasta encontrar el objetivo.
 
     estrategia = estrategia.upper()
     if estrategia not in ('BFS','DFS','UC','UCS', 'GBF', 'ASTAR'):
@@ -181,7 +199,7 @@ def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = No
     stats = Estadisticas()
     stats.iniciar()
 
-    # Pasamos estrategia y tipo de heurística para calcular la H inicial correctamente
+    # Paso estrategia y tipo de heurística para calcular la H inicial correctamente
     raiz = crear_nodo_raiz(estado_inicial, estrategia, heuristica_tipo)
     
     # Asignación de valor inicial según estrategia
@@ -261,14 +279,14 @@ def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = No
             stats.DF = nodo.profundidad
 
         sucesores = generar_sucesores(nodo.estado)
-        # Ordenar sucesores para orden determinístico
+        # Ordeno sucesores para orden determinístico
         sucesores.sort(key=lambda t: (t[0], t[1]))
         
         for accion, nuevo_estado, costo_accion in sucesores:
             nuevo_coste = nodo.costo + costo_accion
             nueva_prof = nodo.profundidad + 1
             
-            # Calcular heurística solo si la estrategia lo requiere
+            # Calculo heurística solo si la estrategia lo requiere
             h = 0
             if estrategia in ('GBF', 'ASTAR'):
                 h = calcular_heuristica(nuevo_estado, heuristica_tipo)
@@ -277,7 +295,7 @@ def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = No
             hijo = Nodo(padre_id=nodo.id, estado=nuevo_estado, accion=accion, 
                         costo=nuevo_coste, profundidad=nueva_prof, heuristica=h)
             
-            # Asignar valor según estrategia
+            # Asigno valor según estrategia
             if estrategia == 'BFS':
                 hijo.valor = hijo.profundidad  # BFS ordena por profundidad
             elif estrategia == 'DFS':
@@ -289,14 +307,14 @@ def buscar(estado_inicial: str, estrategia: str, depth_limit: Optional[int] = No
             elif estrategia == 'ASTAR':
                 hijo.valor = hijo.costo + hijo.heuristica
 
-            # Registrar el nodo Y incrementar TN
+            # Registro el nodo y incremento TN
             nodos_index[hijo.id] = hijo
             stats.TN += 1
             
             if hijo.profundidad > stats.DF:
                 stats.DF = hijo.profundidad
 
-            # Decidir si se poda
+            # Decido si se poda
             podar = False
             
             # Poda por profundidad en DFS con límite
